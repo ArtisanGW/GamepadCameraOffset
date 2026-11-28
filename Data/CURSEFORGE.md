@@ -14,7 +14,7 @@ GNU General Public License version 3 (GPLv3)
 
 With a controller, the game keeps your character in the middle of the screen, with no over-the-shoulder view. This addon adds one, and you set it up the way you like it.
 
-[![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
+[![Support me on Ko-fi](https://raw.githubusercontent.com/ArtisanGW/assets/main/kofi-button.png)](https://ko-fi.com/artisangw)
 
 **Hold & drag:** bind one key and slide the camera from one shoulder to the other while you play, no menus. Hold it and move the mouse, or on a controller push the left stick: your character stays put while the camera moves. In a fight, the D-pad's left and right step it instead.
 
