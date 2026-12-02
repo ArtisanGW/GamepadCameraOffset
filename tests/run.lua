@@ -167,13 +167,16 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         OpenToCategory = function(id) game.opened = id end,
     }
     _G.SlashCmdList = {}
-    _G.UIParent = { GetHeight = function() return 768 end, GetEffectiveScale = function() return 2 end,
+    _G.UIParent = { GetHeight = function() return 768 end, GetWidth = function() return 1000 end, GetEffectiveScale = function() return 2 end,
         CreateFontString = function() return newFakeRegion() end }
     game.cursorX = 500
     _G.GetCursorPosition = function() return game.cursorX, 300 end
     _G.GetScreenWidth = function() return 1000 end   -- 2000 pixels at scale 2
+    _G.GetScreenHeight = function() return 768 end
     game.zoom = 10
     _G.GetCameraZoom = function() return game.zoom end
+    _G.CameraZoomIn = function(change) game.zoom = game.zoom - change end
+    _G.CameraZoomOut = function(change) game.zoom = game.zoom + change end
     _G.GetCursorCenterPosition = function() return 0, 480 end
     _G.issecretvalue = function(value) return type(value) == "table" and value.secret == true end
     _G.hooksecurefunc = function(owner, methodName, hook)
@@ -238,6 +241,8 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         end
     end
     _G.GetBuildInfo = function() return "1.60.1", "70959", "", 16001 end
+    -- Saved tables here are this version's (side in percentages of 12 yd), unless oldSave.
+    if type(saved) == "table" and saved.sideYardsAtFull == nil and not nameplateOptions.oldSave then saved.sideYardsAtFull = 12 end
     _G.GamepadCameraOffsetDB = saved
     _G.GamepadCameraOffsetDebugDB = nil
     _G.GamepadCameraOffsetPopup = nil
@@ -249,6 +254,7 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
     assert(loadfile("Code/SettingsGroup.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/GamepadCameraOffset.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/CenterStop.lua"))("GamepadCameraOffset", namespace)
+    assert(loadfile("Code/KeepOnScreen.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/OffsetKeys.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/CombatDPad.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/Popup.lua"))("GamepadCameraOffset", namespace)
@@ -303,7 +309,7 @@ test("on a controller, entering the world un-centers the camera and sets both of
     game.fire("PLAYER_ENTERING_WORLD"); runNextFrame()
     expectEqual(get("CameraKeepCharacterCentered"), "0", "the temp value wins over the controller's")
     expectEqual(game.saved.CameraKeepCharacterCentered, "1", "your saved setting untouched")
-    expectEqual(get("test_cameraOverShoulder"), "1.2")
+    expectEqual(get("test_cameraOverShoulder"), "4.8")
     expectEqual(get("test_cameraDynamicPitch"), "1")
     expectEqual(get("test_cameraDynamicPitchBaseFovPad"), "0.4375", "tilt 50%: halfway from 0.75 to 0.125")
     expectEqual(get("test_cameraDynamicPitchBaseFovPadFlying"), "0.4375")
@@ -365,11 +371,11 @@ test("sliders apply at once; tilt Off turns the pitch off", function()
     boot(false, nil)
     game.fire("PLAYER_ENTERING_WORLD"); runNextFrame()
     set("side", -50)
-    expectEqual(get("test_cameraOverShoulder"), "-1.5", "50% left")
+    expectEqual(get("test_cameraOverShoulder"), "-6", "50% left")
     set("tilt", 0)
     expectEqual(get("test_cameraDynamicPitch"), "0")
     set("side", 999)
-    expectEqual(get("test_cameraOverShoulder"), "3", "clamped")
+    expectEqual(get("test_cameraOverShoulder"), "12", "clamped")
 end)
 
 -- The updater frame of OffsetKeys.lua: its OnUpdate run once, elapsed seconds later.
@@ -397,7 +403,7 @@ test("held drag key: moving the mouse moves the slider, the whole screen its who
     game.cursorX = 500 + 500   -- a quarter of the 2000-pixel screen to the right
     tick(0.016)
     expectEqual(GamepadCameraOffsetDB.side, 50, "saved through the slider's setting")
-    expectEqual(get("test_cameraOverShoulder"), "1.5", "the camera follows")
+    expectEqual(get("test_cameraOverShoulder"), "6", "the camera follows")
     game.cursorX = 500 - 2000
     tick(0.016)
     expectEqual(GamepadCameraOffsetDB.side, -100, "clamped")
@@ -803,7 +809,7 @@ test("/gpco debug on a controller: every check passes, settings come back, findi
     expectEqual(run.failed, 0); expectEqual(run.skipped, 0); expectEqual(run.passed > 20, true, "passed " .. run.passed)
     expectEqual(run.environment.controllerUI, true); expectEqual(run.environment.build, "70959"); expectEqual(run.environment.settings.side, 30)
     expectEqual(describeSavedSettings(), "true 30 20", "your settings back")
-    expectEqual(get("test_cameraOverShoulder"), "0.9", "and applied")
+    expectEqual(get("test_cameraOverShoulder"), "3.6", "and applied")
     expectEqual(GamepadCameraOffsetDebugDB.settingsToRestore, nil)
     local reloadBox = popup()
     expectEqual(reloadBox ~= nil, true, "reload popup shown")
@@ -877,22 +883,38 @@ local function bootWithSideProbe(saved, debugStore)
     _G.date = os.date
     game.screenshots = 0
     _G.Screenshot = function() game.screenshots = game.screenshots + 1 end
+    -- Your own nameplate, a quarter of the screen in from the left edge: 500 of 2000 pixels.
+    local namePlate = { IsVisible = function() return true end, GetCenter = function() return 250, 300 end,
+        GetEffectiveScale = function() return 2 end }
+    _G.C_NamePlate = { GetNamePlateForUnit = function(unit)
+        if unit == "player" and get("nameplateShowSelf") == "1" then return namePlate end
+    end }
+    game.saved.nameplateShowSelf = "0"
     assert(loadfile("Code/DebugSideProbe.lua"))("GamepadCameraOffset", {})
     game.fire("PLAYER_LOGIN"); game.fire("PLAYER_ENTERING_WORLD")
 end
 
-test("side probe: runs once after login, a shot at each yards sent with the game's value, your side offset back", function()
+test("side probe: runs once after login, a shot at each zoom and side with the game's value, your settings back", function()
     bootWithSideProbe({ enabled = true, side = 30, tilt = 20 }, nil)
+    -- The lists change from one measurement to the next: fixed here.
+    GamepadCameraOffset.DebugSideProbe.ZOOMS = { 5, 10, 20 }
+    GamepadCameraOffset.DebugSideProbe.MAX_YARDS = { 20, 30, 50, 100, 1000, 2000, 5000, 10000 }
     runUntilNoTimersLeft()
     local run = GamepadCameraOffsetDebugDB.sideProbe
-    expectEqual(game.screenshots, #GamepadCameraOffset.DebugSideProbe.YARDS)
-    expectEqual(run.shots[2].yardsSent, 3); expectEqual(run.shots[2].overShoulder, "3")
-    expectEqual(run.shots[5].yardsSent, 9); expectEqual(run.shots[5].overShoulder, "9", "past the slider's 3 yd")
-    expectEqual(run.shots[8].yardsSent, -6); expectEqual(run.shots[8].overShoulder, "-6")
-    expectEqual(run.shots[2].zoom, 10)
+    expectEqual(game.screenshots, 17, "3 zooms, 3 sides each, then 8 far ones")
+    expectEqual(run.shots[2].zoomSent, 5); expectEqual(run.shots[2].zoom, 5)
+    expectEqual(run.shots[2].yardsSent, 1.5); expectEqual(run.shots[2].overShoulder, "1.5")
+    expectEqual(run.shots[9].zoom, 20); expectEqual(run.shots[9].overShoulder, "12", "past the slider's end")
+    expectEqual(run.shots[9].nameplateAcross, -0.5, "your nameplate, a quarter in from the left")
+    expectEqual(run.shots[17].zoom, 10); expectEqual(run.shots[17].overShoulder, "10000", "how far the game lets it go")
     expectEqual(run.runID, GamepadCameraOffset.DebugSideProbe.RUN_ID)
+    expectEqual(table.concat(run.cameraFunctions, ","), "CameraZoomIn,CameraZoomOut,GetCameraZoom", "the game's camera functions")
+    expectEqual(run.shots[1].cameraPlace.commentatorPosition[2], "missing", "no spectator functions here: said so")
+    expectEqual(run.fieldOfView[2], "missing")
     expectEqual(describeSavedSettings(), "true 30 20", "your side offset back")
-    expectEqual(get("test_cameraOverShoulder"), "0.9", "and applied")
+    expectEqual(get("test_cameraOverShoulder"), "3.6", "and applied")
+    expectEqual(game.zoom, 10, "your zoom back")
+    expectEqual(get("nameplateShowSelf"), "0", "your nameplate setting back")
     expectEqual(run.sideToRestore, nil)
     expectEqual(popupButtons(), "Later, [secure] Reload")
     bootWithSideProbe({ enabled = true, side = 30, tilt = 20 }, GamepadCameraOffsetDebugDB)
@@ -909,8 +931,12 @@ test("side probe: a fight stops it, a reload mid-run puts your side offset back"
     expectEqual(GamepadCameraOffsetDebugDB.sideProbe.stopped, "combat")
     expectEqual(describeSavedSettings(), "true 30 20")
     game.combat = false
-    bootWithSideProbe({ enabled = true, side = -100, tilt = 20 }, { sideProbe = { runID = 0, sideToRestore = 30 } })
+    bootWithSideProbe({ enabled = true, side = -100, tilt = 20 },
+        { sideProbe = { runID = GamepadCameraOffset.DebugSideProbe.RUN_ID, sideToRestore = 30, zoomToRestore = 12 } })
     expectEqual(GamepadCameraOffsetDB.side, 30, "put back at login")
+    expectEqual(game.zoom, 12, "your zoom too")
+    runUntilNoTimersLeft()
+    expectEqual(game.screenshots, 0, "a run stopped by a reload doesn't start again by itself")
 end)
 
 -- DebugWorldFrameProbe.lua: loaded on its own, like the side probe. The fake
@@ -1074,7 +1100,7 @@ test("the release leaves Debug.lua out: ignored by .pkgmeta, and gone from the r
     for line in releaseToc:gmatch("[^\n]+") do
         if not line:find("^#") then loadedFiles[#loadedFiles + 1] = line end
     end
-    expectEqual(table.concat(loadedFiles, ","), "Code/SettingsGroup.lua,Code/GamepadCameraOffset.lua,Code/CenterStop.lua,Code/OffsetKeys.lua,Code/CombatDPad.lua,Code/Popup.lua,Code/RelatedAddons.lua", "the release .toc loads the addon's files, no Debug.lua")
+    expectEqual(table.concat(loadedFiles, ","), "Code/SettingsGroup.lua,Code/GamepadCameraOffset.lua,Code/CenterStop.lua,Code/KeepOnScreen.lua,Code/OffsetKeys.lua,Code/CombatDPad.lua,Code/Popup.lua,Code/RelatedAddons.lua", "the release .toc loads the addon's files, no Debug.lua")
 end)
 
 test("listed under Gamepad in the AddOns list, the game's own word", function()
@@ -1092,12 +1118,12 @@ test("without Debug.lua (the release), the addon works and /gpco debug opens the
     expectEqual(game.opened, 42, "/gpco debug opens the settings page")
 end)
 
-test("its icon in the AddOns list: Media/icon-64.png, shipped", function()
+test("its icon in the AddOns list: Code/Media/icon-64.png, shipped", function()
     local function readBytes(path) local file = assert(io.open(path, "rb")); local text = file:read("*a"); file:close(); return text end
     local toc = readBytes("GamepadCameraOffset.toc"):gsub("\r", "")
     expectEqual(toc:match("## IconTexture: ([^\n]+)"), "Interface\\AddOns\\GamepadCameraOffset\\Code\\Media\\icon-64.png")
     expectEqual(readBytes("Code/Media/icon-64.png"):sub(2, 4), "PNG", "a PNG file")
-    expectEqual(readBytes(".pkgmeta"):find("- Media/icon-64.png", 1, true), nil, "not left out of the release")
+    expectEqual(readBytes(".pkgmeta"):find("- Code/Media/icon-64.png", 1, true), nil, "not left out of the release")
 end)
 
 test("debug build: Gamepad Reticle On Target turned off counts as missing, to see its button; the release doesn't", function()
@@ -1127,6 +1153,53 @@ test("saved keys the addon doesn't use are dropped, its settings kept", function
     boot(true, { enabled = true, side = 30, height = 0, somethingElse = 1 })
     expectEqual(GamepadCameraOffsetDB.height, nil); expectEqual(GamepadCameraOffsetDB.somethingElse, nil); expectEqual(GamepadCameraOffsetDB.side, 30)
 end)
+
+test("a side offset saved when 100% was 3 yd: rescaled once, so the camera stays where it was", function()
+    boot(false, { enabled = true, side = 95, tilt = 20 }, false, { oldSave = true })
+    expectEqual(GamepadCameraOffsetDB.side, 24, "95% of 3 yd is about 24% of 12 yd")
+    expectEqual(GamepadCameraOffsetDB.sideYardsAtFull, 12, "saved with the yards it's a percentage of")
+    game.fire("PLAYER_ENTERING_WORLD"); runNextFrame()
+    expectEqual(get("test_cameraOverShoulder"), "2.88", "about the 2.85 it was")
+    boot(false, GamepadCameraOffsetDB)
+    expectEqual(GamepadCameraOffsetDB.side, 24, "not rescaled again")
+    boot(false, { side = -50 }, false, { oldSave = true })
+    expectEqual(GamepadCameraOffsetDB.side, -13, "left rounds as right does")
+    boot(false, nil)
+    expectEqual(GamepadCameraOffsetDB.side, 0, "a new save: nothing to rescale")
+    expectEqual(GamepadCameraOffsetDB.sideYardsAtFull, 12)
+end)
+
+-- The zoom watcher of KeepOnScreen.lua: shown while it follows the zoom.
+local function zoomWatcherShown()
+    for _, fakeFrame in ipairs(game.frames) do if fakeFrame.update and fakeFrame.shown then return true end end
+    return false
+end
+
+test("keep character on screen: off until turned on, then the side offset follows the zoom", function()
+    boot(false, { enabled = true, side = 100 })
+    game.fire("PLAYER_ENTERING_WORLD"); runNextFrame()
+    expectEqual(GamepadCameraOffsetDB.keepOnScreen, false, "off until you turn it on")
+    expectEqual(get("test_cameraOverShoulder"), "12", "off: the slider's yards")
+    expectEqual(zoomWatcherShown(), false, "off: the zoom isn't watched")
+    set("keepOnScreen", true)
+    -- Zoom 10 on a 1000 x 768 screen: 10 x 0.45 x (1000 / 768) / 2.4
+    expectEqual(get("test_cameraOverShoulder"), "2.44140625", "on: limited at zoom 10")
+    game.zoom = 20; tick(0.016)
+    expectEqual(get("test_cameraOverShoulder"), "4.8828125", "zoomed out: more")
+    game.zoom = 100; tick(0.016)
+    expectEqual(get("test_cameraOverShoulder"), "12", "far out: never past the slider's")
+    game.zoom = 10; tick(0.016)
+    set("side", -100)
+    expectEqual(get("test_cameraOverShoulder"), "-2.44140625", "left too")
+    set("side", 0)
+    expectEqual(zoomWatcherShown(), false, "centered: nothing to follow")
+    set("side", 50); set("keepOnScreen", false)
+    expectEqual(get("test_cameraOverShoulder"), "6", "off again: the slider's yards")
+    expectEqual(zoomWatcherShown(), false)
+    set("keepOnScreen", true); set("enabled", false)
+    expectEqual(zoomWatcherShown(), false, "disabled: not watched")
+end)
+
 
 -- The game's frames as far as the popup needs them (GamepadFastMap's tests too). A frame with a secure child is
 -- protected (API ScriptRegion:IsProtected), and in a fight the game blocks addon code

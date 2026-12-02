@@ -15,6 +15,7 @@
 Code/SettingsGroup.lua
 Code/GamepadCameraOffset.lua
 Code/CenterStop.lua
+Code/KeepOnScreen.lua
 Code/OffsetKeys.lua
 Code/CombatDPad.lua
 Code/Popup.lua
