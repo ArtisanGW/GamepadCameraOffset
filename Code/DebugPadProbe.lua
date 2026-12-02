@@ -47,7 +47,13 @@ end
 
 local function finish()
     running = false
-    if not InCombatLockdown() then ClearOverrideBindings(owner) end
+    -- Override bindings can't be cleared in a fight (ClearOverrideBindings is
+    -- restricted in combat): once it ends, then.
+    if InCombatLockdown() then
+        owner:RegisterEvent("PLAYER_REGEN_ENABLED")
+    else
+        ClearOverrideBindings(owner)
+    end
     banner:Hide()
     local summary = {}
     for _, key in ipairs(DebugPadProbe.KEYS) do summary[#summary + 1] = key .. " " .. (presses[key] or 0) end
@@ -78,6 +84,11 @@ function DebugPadProbe.Start()
 end
 
 owner:RegisterEvent("PLAYER_LOGIN")
-owner:SetScript("OnEvent", function()
-    if DebugPadProbe.RUN_AT_LOGIN then C_Timer.After(DebugPadProbe.START_DELAY, DebugPadProbe.Start) end
+owner:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then
+        owner:UnregisterEvent("PLAYER_REGEN_ENABLED")
+        ClearOverrideBindings(owner)
+    elseif DebugPadProbe.RUN_AT_LOGIN then
+        C_Timer.After(DebugPadProbe.START_DELAY, DebugPadProbe.Start)
+    end
 end)

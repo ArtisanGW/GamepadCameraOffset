@@ -1009,6 +1009,33 @@ test("WorldFrame probe: a fight stops it, the WorldFrame comes back after it; a 
     expectEqual(GamepadCameraOffsetDebugDB.worldFrameProbe.anchorsToRestore, nil)
 end)
 
+-- DebugPadProbe.lua: loaded on its own, like the other probes.
+test("pad probe: ending in a fight, its bindings are cleared once the fight ends", function()
+    boot(true, nil)
+    _G.date = os.date
+    game.time = 100
+    _G.GetTime = function() return game.time end
+    local tickers = {}
+    _G.C_Timer.NewTicker = function(_, callback)
+        local ticker = { callback = callback, Cancel = function(self) self.cancelled = true end }
+        tickers[#tickers + 1] = ticker
+        return ticker
+    end
+    assert(loadfile("Code/DebugPadProbe.lua"))("GamepadCameraOffset", {})
+    GamepadCameraOffset.DebugPadProbe.Start()
+    expectEqual(game.bindings.PADDLEFT, "GamepadCameraOffsetProbePADDLEFT", "bound while it runs")
+    game.combat = true
+    game.fire("PLAYER_REGEN_DISABLED")
+    game.time = game.time + GamepadCameraOffset.DebugPadProbe.PROBE_SECONDS + 1
+    tickers[1].callback()
+    expectEqual(game.bindings.PADDLEFT, "GamepadCameraOffsetProbePADDLEFT", "can't be cleared in the fight")
+    game.combat = false
+    game.fire("PLAYER_REGEN_ENABLED")
+    expectEqual(game.bindings.PADDLEFT, nil, "cleared once it ends")
+    expectEqual(game.bindings.PADLSTICKLEFT, nil)
+    _G.GetTime, _G.date = nil, nil
+end)
+
 -- The release zip (BigWigs packager, .github/workflows/release.yml) leaves the
 -- debug suite out: .pkgmeta ignores the file, and its .toc line sits in a
 -- do-not-package block, which the packager deletes.
