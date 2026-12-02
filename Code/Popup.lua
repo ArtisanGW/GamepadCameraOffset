@@ -122,7 +122,12 @@ local function setButtonIcon(button, key)
         button.controllerIcon:SetPoint("LEFT", button, "LEFT", 4, 0)
     end
     local atlas = key and controllerIconAtlas(key)
-    if atlas then button.controllerIcon:SetAtlas(atlas); button.controllerIcon:Show() else button.controllerIcon:Hide() end
+    if atlas then
+        button.controllerIcon:SetAtlas(atlas)
+        button.controllerIcon:Show()
+    else
+        button.controllerIcon:Hide()
+    end
     return atlas ~= nil
 end
 
@@ -196,7 +201,11 @@ function Popup.Show(options)
             waitingForCombatEnd = CreateFrame("Frame")
             waitingForCombatEnd:SetScript("OnEvent", function(self)
                 self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-                if pendingOptions then local waiting = pendingOptions; pendingOptions = nil; Popup.Show(waiting) end
+                if pendingOptions then
+                    local waitingOptions = pendingOptions
+                    pendingOptions = nil
+                    Popup.Show(waitingOptions)
+                end
             end)
         end
         waitingForCombatEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -212,4 +221,6 @@ function Popup.Show(options)
     return true
 end
 
-function Popup.Hide() if frame then frame:Hide() end end
+function Popup.Hide()
+    if frame then frame:Hide() end
+end
