@@ -105,12 +105,29 @@ local function placeWorldFrame(topPixels, bottomPixels)
     WorldFrame:SetPoint("BOTTOMRIGHT", 0, bottomPixels / scale)
 end
 
+-- An anchor without a frame is on the screen: set as the game sets it
+-- (DebugBarManager.lua:79, SetPoint(point, x, y)), never with an explicit nil
+-- frame. An anchor to a frame that's gone, or to another point of the screen,
+-- can't be set again as it was: reported (an error) after the others are set,
+-- rather than put on the screen in its place.
 local function setAnchors(anchors)
     WorldFrame:ClearAllPoints()
+    local notSet = {}
     for _, anchor in ipairs(anchors) do
-        local relativeTo = anchor.relativeTo and _G[anchor.relativeTo] or nil
-        WorldFrame:SetPoint(anchor.point, relativeTo, anchor.relativePoint, anchor.x, anchor.y)
+        local x, y = anchor.x or 0, anchor.y or 0
+        if anchor.relativeTo == nil then
+            if anchor.relativePoint == nil or anchor.relativePoint == anchor.point then
+                WorldFrame:SetPoint(anchor.point, x, y)
+            else
+                notSet[#notSet + 1] = anchor.point .. " on the screen's " .. tostring(anchor.relativePoint)
+            end
+        elseif type(_G[anchor.relativeTo]) == "table" then
+            WorldFrame:SetPoint(anchor.point, _G[anchor.relativeTo], anchor.relativePoint, x, y)
+        else
+            notSet[#notSet + 1] = anchor.point .. " on " .. tostring(anchor.relativeTo) .. ", now gone"
+        end
     end
+    if #notSet > 0 then error("WorldFrame anchors not put back: " .. table.concat(notSet, "; ")) end
 end
 
 -- In a fight the WorldFrame may be locked (nameplates are its children): then

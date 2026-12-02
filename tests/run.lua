@@ -1009,6 +1009,28 @@ test("WorldFrame probe: a fight stops it, the WorldFrame comes back after it; a 
     expectEqual(GamepadCameraOffsetDebugDB.worldFrameProbe.anchorsToRestore, nil)
 end)
 
+test("WorldFrame probe: puts the WorldFrame back as the game anchors it, never with an explicit nil frame", function()
+    bootWithWorldFrameProbe(nil)
+    local explicitNils = 0
+    local gameSetPoint = WorldFrame.SetPoint
+    function WorldFrame:SetPoint(...)
+        if select("#", ...) >= 2 and select(2, ...) == nil then explicitNils = explicitNils + 1 end
+        return gameSetPoint(self, ...)
+    end
+    runUntilNoTimersLeft()
+    expectEqual(describeWorldFrame(), "TOPLEFT nil TOPLEFT 0, BOTTOMRIGHT nil BOTTOMRIGHT 0", "back on the screen")
+    expectEqual(explicitNils, 0, "SetPoint calls with an explicit nil relativeTo")
+end)
+
+test("WorldFrame probe: a saved anchor to a frame that's gone is reported, not put on the screen", function()
+    bootWithWorldFrameProbe({ worldFrameProbe = { runID = 0, anchorsToRestore = {
+        { point = "TOPLEFT", relativeTo = "GoneFrame", relativePoint = "TOPLEFT", x = 0, y = 5 },
+        { point = "BOTTOMRIGHT", relativePoint = "BOTTOMRIGHT", x = 0, y = 7 } } } })
+    expectEqual(describeWorldFrame(), "BOTTOMRIGHT nil BOTTOMRIGHT 7", "the screen anchor put back, not the lost one")
+    expectEqual(#game.errors, 1, "the lost anchor reported")
+    expectEqual(tostring(game.errors[1]):find("GoneFrame", 1, true) ~= nil, true, tostring(game.errors[1]))
+end)
+
 -- DebugPadProbe.lua: loaded on its own, like the other probes.
 test("pad probe: ending in a fight, its bindings are cleared once the fight ends", function()
     boot(true, nil)
