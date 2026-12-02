@@ -1,5 +1,5 @@
 -- GamepadCameraOffset: moves the camera sideways (over the shoulder) and up, keyboard or
--- controller. Settings sit in the game's Options > AddOns > Gamepad Camera Offset.
+-- controller. Settings sit in the game's Options > AddOns > Gamepad > Gamepad Camera Offset.
 --
 -- Why the controller needed more than the CVars: when the controller UI starts,
 -- Blizzard_Gamepad/Core.lua (SetupCVarsForInputMode) puts
@@ -35,7 +35,7 @@
 --   DebugPadProbe.lua         development builds only: do stick and D-pad bindings reach us
 --   DebugSideProbe.lua        development builds only: how far the camera goes each side
 --   DebugWorldFrameProbe.lua  development builds only: moving the WorldFrame, up or down
-local ADDON_NAME = ...
+local ADDON_NAME, addonTable = ...
 
 local Camera = {
     CVAR_OVER_SHOULDER = "test_cameraOverShoulder",
@@ -254,7 +254,7 @@ Camera.GetCVar = getCVar
 Camera.GetCVarDefault = getCVarDefault
 Camera.IsControllerUIOn = isControllerUIOn
 
--- Settings: Options > AddOns > Gamepad Camera Offset
+-- Settings: Options > AddOns > Gamepad > Gamepad Camera Offset
 
 -- A slider's label: zero as a word ("Centered", "Default"), the rest as a whole
 -- percentage with a direction ("40% right").
@@ -284,7 +284,7 @@ end
 function Camera.RegisterSettings()
     if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting) then return end
     local settings = getSettings()
-    local category, layout = Settings.RegisterVerticalLayoutCategory("Gamepad Camera Offset")
+    local category, layout = addonTable.SettingsGroup.Register("Gamepad", "Gamepad Camera Offset")
     Camera.category = category
     Camera.sliderSettings = {}
 
@@ -349,7 +349,6 @@ function Camera.RegisterSettings()
             function(value) return string.format("%d%%", math.floor((tonumber(value) or 0) + 0.5)) end))
     if Camera.OffsetKeys then Camera.OffsetKeys.AddButton(layout) end   -- OffsetKeys.lua
     if Camera.AddRelatedAddonButtons then Camera.AddRelatedAddonButtons(layout) end   -- RelatedAddons.lua
-    Settings.RegisterAddOnCategory(category)
 end
 
 function Camera.Open()

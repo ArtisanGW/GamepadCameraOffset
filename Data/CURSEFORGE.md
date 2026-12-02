@@ -26,7 +26,7 @@ It's a simple tool with no dependencies:
 - Drag speed: how fast hold & drag moves it, with the mouse or the left stick
 - Stop at center: hold & drag stops at the center (the mouse for a moment, the left stick until you let it go), and a held Left or Right step stops there until you press again, with a short buzz on a controller
 - Step size: how far each step moves it (20% to start)
-- Settings in Options > AddOns > Gamepad Camera Offset, or /gpco
+- Settings in Options > AddOns > Gamepad > Gamepad Camera Offset, or /gpco
 
 Every setting starts at the game's own value, so nothing changes until you move one. Set the camera where you want it and it stays there, through reloads and switches to the controller. It works with keyboard and mouse too.
 

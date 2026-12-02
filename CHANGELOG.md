@@ -1,5 +1,9 @@
 # Gamepad Camera Offset
 
+## Unreleased
+
+- Options > AddOns: the settings page is now under Gamepad, with our other gamepad addons, so the list stays short
+
 ## 1.3.0
 
 - The chat command is now /gpco (or /gamepadcameraoffset); /gco no longer works

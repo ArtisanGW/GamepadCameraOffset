@@ -155,7 +155,15 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         CreateSliderOptions = function(minimum, maximum, step)
             return { lo = minimum, hi = maximum, SetLabelFormatter = function(self, _, formatter) self.format = formatter end }
         end,
-        RegisterAddOnCategory = function(category) game.category = category end,
+        -- SettingsGroup.lua: the page goes under its system's row
+        RegisterVerticalLayoutSubcategory = function(row, name)
+            local category, layout = Settings.RegisterVerticalLayoutCategory(name)
+            category.row = row
+            game.category = category
+            return category, layout
+        end,
+        RegisterInitializer = function() end,
+        RegisterAddOnCategory = function(category) game.settingsRow = category end,
         OpenToCategory = function(id) game.opened = id end,
     }
     _G.SlashCmdList = {}
@@ -235,6 +243,8 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
     game.printed = printed
     _G.print = function(text) printed[#printed + 1] = text end
     local namespace = {}
+    _G.ArtisanSettingsGroups = nil
+    assert(loadfile("Code/SettingsGroup.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/GamepadCameraOffset.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/CenterStop.lua"))("GamepadCameraOffset", namespace)
     assert(loadfile("Code/OffsetKeys.lua"))("GamepadCameraOffset", namespace)
@@ -258,6 +268,8 @@ local function moved() return { enabled = true, side = 40, tilt = 50, lookDown =
 test("registers its page under Options > AddOns, with the game's own values as defaults", function()
     boot(true, nil)
     expectEqual(game.category.name, "Gamepad Camera Offset", "spaced in the settings window")
+    expectEqual(game.category.row.name, "Gamepad", "under the Gamepad row in Options > AddOns")
+    expectEqual(game.settingsRow, game.category.row, "the row is registered")
     expectEqual(GamepadCameraOffsetDB.enabled, true); expectEqual(GamepadCameraOffsetDB.side, 0); expectEqual(GamepadCameraOffsetDB.tilt, 0)
     expectEqual(GamepadCameraOffsetDB.lookDown, 0, "Default: the game's own")
     expectEqual(GamepadCameraOffsetDB.dragSpeed, 100, "Drag speed: Normal")
@@ -1011,7 +1023,7 @@ test("the release leaves Debug.lua out: ignored by .pkgmeta, and gone from the r
     for line in releaseToc:gmatch("[^\n]+") do
         if not line:find("^#") then loadedFiles[#loadedFiles + 1] = line end
     end
-    expectEqual(table.concat(loadedFiles, ","), "Code/GamepadCameraOffset.lua,Code/CenterStop.lua,Code/OffsetKeys.lua,Code/CombatDPad.lua,Code/Popup.lua,Code/RelatedAddons.lua", "the release .toc loads the addon's files, no Debug.lua")
+    expectEqual(table.concat(loadedFiles, ","), "Code/SettingsGroup.lua,Code/GamepadCameraOffset.lua,Code/CenterStop.lua,Code/OffsetKeys.lua,Code/CombatDPad.lua,Code/Popup.lua,Code/RelatedAddons.lua", "the release .toc loads the addon's files, no Debug.lua")
 end)
 
 test("listed under Gamepad in the AddOns list, the game's own word", function()
