@@ -29,7 +29,11 @@ CombatDPad.SNIPPET = [[
     end
 ]]
 
-local function keystate(down) return down and "down" or "up" end
+-- Bindings.xml's keystate for a click: "down" or "up".
+local function keystate(down)
+    if down then return "down" end
+    return "up"
+end
 
 for _, stepButton in ipairs(CombatDPad.STEP_BUTTONS) do
     local button = CreateFrame("Button", stepButton.name, UIParent)

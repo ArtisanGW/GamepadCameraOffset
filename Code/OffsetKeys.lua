@@ -75,8 +75,17 @@ end
 local function step(direction)
     -- Back onto the steps first, so a dragged 37% goes to 40% or 20% (at 20%).
     local value, size = sideValue(), stepSize()
-    local onStep = (direction > 0 and math.ceil or math.floor)(value / size) * size
-    OffsetKeys.SetSide(onStep ~= value and onStep or value + direction * size)
+    local onStep
+    if direction > 0 then
+        onStep = math.ceil(value / size) * size
+    else
+        onStep = math.floor(value / size) * size
+    end
+    if onStep ~= value then
+        OffsetKeys.SetSide(onStep)
+    else
+        OffsetKeys.SetSide(value + direction * size)
+    end
     if held and held.drag then held.value = sideValue() end
 end
 
@@ -84,7 +93,11 @@ end
 -- with Stop at center on, so the next press goes past it.
 local function stepAndRepeat(direction)
     step(direction)
-    held.direction = not Camera.CenterStop.StopsStep(sideValue()) and direction or nil
+    if Camera.CenterStop.StopsStep(sideValue()) then
+        held.direction = nil
+    else
+        held.direction = direction
+    end
 end
 
 -- A step now, then again and again while held.
@@ -183,8 +196,12 @@ end
 function OffsetKeys.Step(direction, keystate)
     local dragHeld = held and held.drag
     if keystate ~= "down" then
-        if dragHeld then held.direction = nil; return end
-        return release()
+        if dragHeld then
+            held.direction = nil
+        else
+            release()
+        end
+        return
     end
     if not dragHeld then held = {} end
     startStepping(direction)

@@ -80,7 +80,6 @@ local Camera = {
     -- So 1% starts at 0.75 and 100% ends at 0.125.
     TILT_PAD_AT_LIGHTEST = 0.75,
     TILT_PAD_AT_STRONGEST = 0.125,
-
 }
 _G.GamepadCameraOffset = Camera
 
