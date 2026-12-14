@@ -1,19 +1,15 @@
--- Hints on the settings page for our other controller addons: a "Get" button
--- for each one that isn't installed. Its popup (Popup.lua) shows the download
--- link selected to copy (the game can't open a web page) and a Reload for once
--- it's installed. The other addons are named here only as text: nothing calls
--- them or depends on them.
+-- A "Get" button on the settings page per controller addon of ours missing; its
+-- popup shows the link to copy (the game can't open a web page). The others are
+-- named here only as text: nothing calls them or depends on them.
 local Camera = _G.GamepadCameraOffset
 
 local RelatedAddons = {
-    -- Each: its folder name, its title, its settings row's label, its CurseForge
-    -- page (the project's permanent short address, which redirects to it) and
-    -- the row's tooltip.
+    -- LINK: the CurseForge project's permanent short address (it redirects).
     SIBLINGS = {
         {
             NAME = "GamepadReticleOnTarget",
             TITLE = "Gamepad Reticle On Target",
-            LABEL = "Reticle on your target",   -- the settings row: what it does
+            LABEL = "Reticle on your target",   -- the row: what it does
             LINK = "https://www.curseforge.com/projects/1819101",
             TOOLTIP = "Puts the controller's reticle just below your target's nameplate.\n\n"
             .. "A separate addon; this one works without it.",
@@ -21,7 +17,7 @@ local RelatedAddons = {
         {
             NAME = "GamepadReticleCustomizer",
             TITLE = "Gamepad Reticle Customizer",
-            LABEL = "Customize the reticle",   -- the settings row: what it does
+            LABEL = "Customize the reticle",   -- the row: what it does
             LINK = "https://www.curseforge.com/projects/1818557",
             TOOLTIP = "Customizes the reticle:\n\n"
             .. "• Its shape, size, color and border\n"
@@ -31,7 +27,7 @@ local RelatedAddons = {
         {
             NAME = "GamepadFastMap",
             TITLE = "Gamepad Fast Map",
-            LABEL = "Map without its hitch",   -- the settings row: what it does
+            LABEL = "Map without its hitch",   -- the row: what it does
             LINK = "https://www.curseforge.com/projects/1827949",
             TOOLTIP = "Opens and closes the world map without its hitch on the controller UI.\n\n"
             .. "A separate addon; this one works without it.",
@@ -40,9 +36,8 @@ local RelatedAddons = {
 }
 Camera.RelatedAddons = RelatedAddons
 
--- Whether a sibling is turned off for this character in the AddOns list: first
--- whether it can load (GetAddOnInfo's reason "DISABLED"), then its switch for
--- this character (GetAddOnEnableState, 0 = off; the character is its GUID, as
+-- Whether a sibling is off for this character in the AddOns list: GetAddOnInfo
+-- reason "DISABLED", or GetAddOnEnableState 0 (the character is its GUID, as
 -- the game's AddOns list uses).
 function RelatedAddons.TurnedOff(sibling)
     local addOns = _G.C_AddOns
@@ -91,7 +86,7 @@ function RelatedAddons.ShowLink(sibling, intro)
     })
 end
 
--- The settings page's buttons (GamepadCameraOffset.lua calls this while building it).
+-- The settings page's buttons (GamepadCameraOffset.lua calls this).
 function Camera.AddRelatedAddonButtons(layout)
     if not (layout and type(CreateSettingsButtonInitializer) == "function") then return end
     for _, sibling in ipairs(RelatedAddons.Missing()) do

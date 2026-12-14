@@ -1,8 +1,6 @@
--- Debug only, not for release (.pkgmeta). Watches hold & drag: shows at the top of
--- the screen what reaches the game (mouse and controller buttons, the binding's
--- key down/up, the cursor and the side value) and keeps the last lines in
--- GamepadCameraOffsetDebugDB.keyLog, written to disk on /reload.
--- Off at login; /gpco debug keys turns it on or off.
+-- Debug only, not for release. Shows what reaches hold & drag (buttons, binding
+-- key down/up, cursor, side value); last lines in GamepadCameraOffsetDebugDB.
+-- Off at login; /gpco debug keys toggles it.
 local Camera = _G.GamepadCameraOffset
 local OffsetKeys = Camera.OffsetKeys
 

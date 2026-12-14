@@ -1,33 +1,12 @@
--- Keys that move the side offset, bound in the game's Options > Key Bindings >
--- AddOns (Bindings.xml, category "ADDONS": the game's keybindings page puts a
--- binding under the section named by that global, forever branch
--- Blizzard_SettingsDefinitions_Frame/Keybindings.lua:219-252). None is bound
--- until you bind it.
---   Hold & drag: while it's held (a mouse button works too, like the middle
---          one; on a controller, the right stick's click):
---          • the mouse left or right: the whole screen's width sweeps the
---            slider from 100% left to 100% right;
---          • the left stick: the further it's pushed, the faster it goes;
---          • the D-pad's left and right: a step each press, like the keys below.
---          The stick and the D-pad are taken from the game only while it's held
---          (EnableGamePadStick / EnableGamePadButton, as the game's soft cursor
---          does, Blizzard_GamepadSoftCursor/SoftCursor.lua:25), so the left
---          stick doesn't walk meanwhile. Both are blocked in combat: there the
---          mouse works, and the D-pad through CombatDPad.lua. Any other
---          controller button let go ends it, so the controller can never stay
---          taken. With Stop at center on, it stops at the center (CenterStop.lua):
---          the mouse for a moment, the left stick until it's let go.
---   Left / Right: one step each press (the Step size slider); held, it keeps
---          going, so a controller button works the same. With Stop at center
---          on, a held step stops at the center: press again to go past it.
--- Each change goes through the slider's own setting, so the settings page,
--- the saved value and the camera all follow.
+-- Key bindings (Bindings.xml, category "ADDONS") that move the side offset:
+-- Hold & drag (mouse, left stick, D-pad) and Left / Right steps. Changes go
+-- through the slider's setting, so the page, saved value and camera follow.
 local Camera = _G.GamepadCameraOffset
 
 local OffsetKeys = {
-    DRAG_PERCENT_PER_SCREEN = 200,  -- dragging across the whole screen: the slider's whole range
+    DRAG_PERCENT_PER_SCREEN = 200,  -- the whole screen: the slider's range
     STICK_PERCENT_PER_SECOND = 100, -- the left stick pushed all the way
-    REPEAT_DELAY = 0.4,             -- seconds a held step waits before it repeats
+    REPEAT_DELAY = 0.4,             -- seconds a held step waits to repeat
     REPEAT_INTERVAL = 0.08,         -- then seconds between steps
     STICK = "Movement",             -- the game's name for the left stick
     PAD_STEPS = { PADDLEFT = -1, PADDRIGHT = 1 },
@@ -39,8 +18,8 @@ BINDING_NAME_GAMEPADCAMERAOFFSET_DRAG = "Camera side: hold & drag"
 BINDING_NAME_GAMEPADCAMERAOFFSET_LEFT = "Camera side: left"
 BINDING_NAME_GAMEPADCAMERAOFFSET_RIGHT = "Camera side: right"
 
--- The key held now: { drag, value, lastX, stickX, controllerTaken, centerHold } for Hold & drag;
--- { direction, untilNext } while a step repeats (either key).
+-- The key held now: { drag, value, lastX, stickX, controllerTaken, centerHold }
+-- for Hold & drag; { direction, untilNext } while a step repeats.
 local held
 local updater = CreateFrame("Frame")
 updater:Hide()
@@ -132,7 +111,7 @@ local function release()
     updater:Hide()
 end
 
--- A drag's move, in percent before Drag speed; byStick: the left stick moved it.
+-- A drag's move, in percent before Drag speed; byStick: the stick moved it.
 local function dragBy(moved, byStick)
     held.value = Camera.CenterStop.Move(held, moved, dragSpeed(), clampSide, byStick)
     OffsetKeys.SetSide(held.value)
@@ -157,7 +136,9 @@ updater:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
--- The left stick while Hold & drag is held; the other sticks go on to the game.
+-- The left stick while Hold & drag is held (EnableGamePadStick/Button, as the
+-- soft cursor does), so it doesn't walk; the other sticks go on to the game.
+-- Any other button let go ends it, so the controller never stays taken.
 updater:SetScript("OnGamePadStick", function(_, stick, x)
     if stick ~= OffsetKeys.STICK or not held then return true end
     held.stickX = x or 0
@@ -209,8 +190,7 @@ function OffsetKeys.Step(direction, keystate)
 end
 
 -- Opens Options > Key Bindings at its AddOns section, opened up, as the game's
--- own Ping page does for its keys (forever branch
--- Blizzard_SettingsDefinitions_Frame/PingSystem.lua:74-90).
+-- own Ping page does for its keys.
 function OffsetKeys.OpenBindings()
     local categoryID = Settings.KEYBINDINGS_CATEGORY_ID
     if not categoryID then return end
@@ -225,7 +205,7 @@ function OffsetKeys.OpenBindings()
     Settings.OpenToCategory(categoryID, sectionName)
 end
 
--- The settings page's button (GamepadCameraOffset.lua calls this while building it).
+-- The settings page's button (GamepadCameraOffset.lua calls this).
 function OffsetKeys.AddButton(layout)
     if not (layout and type(CreateSettingsButtonInitializer) == "function") then return end
     layout:AddInitializer(CreateSettingsButtonInitializer("Side offset keys", "Key Bindings",

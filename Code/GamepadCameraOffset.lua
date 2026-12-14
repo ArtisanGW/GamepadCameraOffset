@@ -1,41 +1,5 @@
--- GamepadCameraOffset: moves the camera sideways (over the shoulder) and up, keyboard or
--- controller. Settings sit in the game's Options > AddOns > Gamepad > Gamepad Camera Offset.
---
--- Why the controller needed more than the CVars: when the controller UI starts,
--- Blizzard_Gamepad/Core.lua (SetupCVarsForInputMode) puts
--- CameraKeepCharacterCentered = 1 on the game's TEMP CVar layer. A temp value
--- wins over the saved one, so SetCVar(..., 0) is written but never used, and a
--- centered camera ignores the offsets. Setting our own temp value of 0 wins
--- instead. The game sets its own
--- again on every reload and every switch to the controller, so this re-applies
--- whenever it sees CameraKeepCharacterCentered go back to 1.
---
--- The test_camera* CVars are the game's experimental camera: it clears them on
--- every reload (they're applied again at login). Before using them, the addon
--- turns on the game's ActionCam with the console command "ActionCam basic"
--- (once per session: the CVars do nothing until then; "basic", not "full",
--- which drags the camera toward targets). Turning GamepadCameraOffset off runs "ActionCam off".
---
--- The first change to one of them in a session makes the game show its
--- "experimental feature" warning (Blizzard_Game/Shared/EventImplementation.lua,
--- HandleExperimentalCVarConfirmationNeeded). Its Disable button clears them
--- all, so the addon stops the game listening for that event with
--- GameEvent.UnregisterInternalEvent, the game's own way to drop an event, and hides the warning if it
--- shows up some other way.
---
--- Files, one job each (in the .toc's load order):
---   GamepadCameraOffset.lua   saved settings, the settings page, the camera, /gpco
---   CenterStop.lua            Stop at center: hold & drag stops at the center
---   KeepOnScreen.lua          Keep character on screen: a lower side offset while zoomed in
---   OffsetKeys.lua            key bindings that move the side offset
---   CombatDPad.lua            in a fight, the D-pad steps the side offset
---   Popup.lua                 a popup in the game's style
---   RelatedAddons.lua         hints for our other controller addons
---   Debug.lua                 development builds only: /gpco debug, the in-game tests
---   DebugKeys.lua             development builds only: what reaches hold & drag
---   DebugPadProbe.lua         development builds only: do stick and D-pad bindings reach us
---   DebugSideProbe.lua        development builds only: how far the camera goes each side
---   DebugWorldFrameProbe.lua  development builds only: moving the WorldFrame, up or down
+-- Moves the camera sideways (over the shoulder) and up, keyboard or controller.
+-- Settings: Options > AddOns > Gamepad > Gamepad Camera Offset, or /gpco.
 local ADDON_NAME, addonTable = ...
 
 local Camera = {
@@ -46,29 +10,18 @@ local Camera = {
     CVAR_PITCH_DOWN_SCALE = "test_cameraDynamicPitchBaseFovPadDownScale",
     CVAR_KEEP_CENTERED = "CameraKeepCharacterCentered",
     CVAR_REDUCE_MOVEMENT = "CameraReduceUnexpectedMovement",
-    -- What Blizzard's controller UI puts on the temp layer (Core.lua), put back on disable.
+    -- The controller UI puts these on the temp CVar layer, which beats SetCVar:
+    -- its KeepCharacterCentered 1 ignores offsets, so we set a temp 0 (again
+    -- each time it returns). Put back on disable.
     CONTROLLER_TEMPORARY_VALUES = { CameraKeepCharacterCentered = "1", CameraReduceUnexpectedMovement = "0" },
     ACTION_CAMERA_ON_COMMAND = "ActionCam basic",
     ACTION_CAMERA_OFF_COMMAND = "ActionCam off",
     EXPERIMENTAL_WARNING_EVENT = "EXPERIMENTAL_CVAR_CONFIRMATION_NEEDED",
     EXPERIMENTAL_WARNING_POPUP = "EXPERIMENTAL_CVAR_WARNING",
 
-    -- Every slider is a percentage.
-    --   side:   -100 (left shoulder) to 100 (right shoulder); 100% is SIDE_YARDS_AT_FULL.
-    --   tilt:   0 (off) to 100 (strongest): tilts the camera up, so your character sits
-    --           lower on the screen and you see more ahead. See Camera.TiltPad.
-    --   lookDown: 1 to 100, how much of the tilt stays when you look down at your
-    --           character (the game's DownScale, 0 to 1). 0 is Default: the game's
-    --           own DownScale (0.25).
-    --   dragSpeed: 100 (Normal) to 500: how fast the side offset follows the
-    --           mouse and the left stick while hold & drag is held (OffsetKeys.lua).
-    --   centerHold: hold & drag stops at the center for a moment (CenterStop.lua); off
-    --           until you turn it on, as every option.
-    --   stepSize: 5 to 50: how far a Left/Right key or a D-pad press moves the
-    --           side offset (OffsetKeys.lua); 20 until you change it.
-    --   keepOnScreen: lowers the side offset while you're zoomed in, so your
-    --           character stays on screen (KeepOnScreen.lua); off until you turn it on.
-    -- Every slider starts at the game's own value: nothing changes until you move one.
+    -- Sliders are percentages, at the game's value until moved. side: -100
+    -- (left) to 100 (right) of SIDE_YARDS_AT_FULL. tilt: up, to see ahead.
+    -- lookDown: tilt kept looking down (DownScale); 0 = the game's 0.25.
     DEFAULTS = { enabled = true, side = 0, tilt = 0, lookDown = 0, dragSpeed = 100, stepSize = 20, centerHold = false,
         keepOnScreen = false },
     SIDE_MIN = -100, SIDE_MAX = 100, SIDE_STEP = 2,
@@ -79,14 +32,12 @@ local Camera = {
     -- test_cameraOverShoulder at 100%. The game takes more (DebugSideProbe.lua
     -- measured 20), but past 12 your character is off screen at any zoom.
     SIDE_YARDS_AT_FULL = 12,
-    -- Saved side offsets are percentages of SIDE_YARDS_AT_FULL, saved with them as
-    -- sideYardsAtFull. Saves from before have none: 100% was 3 yd then.
+    -- Side offsets are saved with sideYardsAtFull. Older saves have none: 100%
+    -- was 3 yd then.
     SIDE_YARDS_AT_FULL_BEFORE = 3,
-    -- The game's pitch pad works backwards: the lower it is, the more the camera
-    -- tilts: 0.125 is the strongest usable tilt, by about 0.75 there's
-    -- little left, and pad 0 is no tilt at all (so it's never sent). The tilt
-    -- grows with the zoom: at 4 yd it barely shows, at 39 yd it's strongest.
-    -- So 1% starts at 0.75 and 100% ends at 0.125.
+    -- The pitch pad works backwards: lower tilts more; 0.125 is the strongest
+    -- usable, 0.75 barely tilts, 0 is none (never sent). Tilt grows with zoom
+    -- (4 yd barely, 39 yd most). So 1% = 0.75 and 100% = 0.125.
     TILT_PAD_AT_LIGHTEST = 0.75,
     TILT_PAD_AT_STRONGEST = 0.125,
 }
@@ -174,8 +125,9 @@ function Camera.TiltPad(tiltPercent)
     return Camera.TILT_PAD_AT_LIGHTEST - range * tiltPercent / 100
 end
 
--- The game's experimental warning: stop the game listening for its event, and
--- hide the popup should it still be shown some other way. Done once.
+-- The game's experimental CVar warning: its Disable clears every test_camera
+-- CVar, so the game stops listening for its event (UnregisterInternalEvent),
+-- and the popup is hidden should it show some other way. Done once.
 local experimentalWarningSilenced = false
 function Camera.SilenceExperimentalWarning()
     if experimentalWarningSilenced then return end
@@ -192,9 +144,11 @@ function Camera.SilenceExperimentalWarning()
     end
 end
 
--- Whether GamepadCameraOffset's values are on the camera now (so disabling knows to undo them).
+-- Whether our values are on the camera now (so disabling knows to undo them).
 local offsetsApplied = false
--- Whether "ActionCam basic" ran since the addon last turned the camera on.
+-- Whether "ActionCam basic" ran since we last turned the camera on: test_camera
+-- CVars do nothing until it does ("full" drags the camera toward targets). The
+-- game clears them on every reload.
 local actionCameraOn = false
 
 -- Whether the settings ask for anything the game doesn't already do: a side
@@ -205,14 +159,15 @@ local function changesTheCamera(settings)
     return sidePercent ~= 0 or tiltPercent > 0
 end
 
--- Turned off, or with every slider at the game's value, the game's camera is left as it is.
+-- Turned off, or every slider at the game's value: the game's camera is left.
 function Camera.Apply()
     local settings = getSettings()
     if not (settings.enabled and changesTheCamera(settings)) then return Camera.Remove() end
     offsetsApplied = true
     if not actionCameraOn then
         actionCameraOn = true
-        runConsoleCommand(Camera.ACTION_CAMERA_ON_COMMAND)   -- before our values: it sets some of its own
+        -- before our values: it sets some of its own
+        runConsoleCommand(Camera.ACTION_CAMERA_ON_COMMAND)
     end
     setTemporaryCVar(Camera.CVAR_KEEP_CENTERED, 0)
     setTemporaryCVar(Camera.CVAR_REDUCE_MOVEMENT, 0)
@@ -320,7 +275,8 @@ function Camera.RegisterSettings()
         if valueType == Settings.VarType.Boolean then
             Settings.CreateCheckbox(category, setting, tooltip)
         else
-            Camera.sliderSettings[key] = setting   -- OffsetKeys.lua moves the side slider
+            -- OffsetKeys.lua moves the side slider
+            Camera.sliderSettings[key] = setting
             Settings.CreateSlider(category, setting, options, tooltip)
         end
     end
@@ -374,8 +330,9 @@ function Camera.RegisterSettings()
         .. "A step is one press of a Left or Right key, or of the D-pad while you hold hold & drag.",
         sliderOptions(Camera.STEP_SIZE_MIN, Camera.STEP_SIZE_MAX, Camera.STEP_SIZE_STEP,
             function(value) return string.format("%d%%", math.floor((tonumber(value) or 0) + 0.5)) end))
-    if Camera.OffsetKeys then Camera.OffsetKeys.AddButton(layout) end   -- OffsetKeys.lua
-    if Camera.AddRelatedAddonButtons then Camera.AddRelatedAddonButtons(layout) end   -- RelatedAddons.lua
+    if Camera.OffsetKeys then Camera.OffsetKeys.AddButton(layout) end
+    -- RelatedAddons.lua
+    if Camera.AddRelatedAddonButtons then Camera.AddRelatedAddonButtons(layout) end
 end
 
 function Camera.Open()
@@ -398,7 +355,7 @@ eventFrame:SetScript("OnEvent", function(_, event, name)
         Camera.SilenceExperimentalWarning()
         pcall(Camera.RegisterSettings)
     elseif event == "PLAYER_ENTERING_WORLD" then
-        -- The controller UI sets its temp values around now too: apply after it.
+        -- The controller UI sets its temp values around now too: after it.
         Camera.ApplyNextFrame()
     elseif event == "CVAR_UPDATE" then
         -- The game took the camera back (a reload, a switch to the controller).

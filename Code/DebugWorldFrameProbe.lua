@@ -1,23 +1,13 @@
--- Debug only, not for release (.pkgmeta). Finds out whether moving the
--- WorldFrame (the frame the 3D world is drawn in) moves the picture up or
--- down, a vertical offset the camera CVars don't have. Blizzard moves it
--- itself to make room for its debug bars (Blizzard_SharedXML/DebugBarManager.lua).
--- For each of STEPS it puts the WorldFrame's top and bottom edges that many
--- screen pixels from the screen's own (up is positive), waits, saves what the
--- game took (the WorldFrame's edges, the game's aim point, the crosshair and
--- the target's nameplate) and takes a screenshot (the game's Screenshots
--- folder). Then it puts the WorldFrame back and shows a reload box that writes
--- GamepadCameraOffsetDebugDB.worldFrameProbe.
--- Runs by itself a few seconds after a login when RUN_ID changed (bump it to
--- measure again after the next reload); /gpco debug worldframe runs it now. A
--- fight stops it; the WorldFrame comes back, after a reload mid-run too.
+-- Debug only. Does moving the WorldFrame (as the game's DebugBarManager does)
+-- move the picture up, a vertical offset the CVars lack? Shifts it by STEPS px,
+-- saves aim point and shots. Runs if RUN_ID changed or /gpco debug worldframe.
 local Camera = _G.GamepadCameraOffset
 
 local DebugWorldFrameProbe = {
     RUN_ID = 1,
     START_SECONDS = 6,
     SETTLE_SECONDS = 2,
-    AFTER_SHOT_SECONDS = 0.5,   -- the shot is taken before the WorldFrame moves on
+    AFTER_SHOT_SECONDS = 0.5,   -- the shot is taken before it moves on
     STEPS = {
         { name = "normal", top = 0, bottom = 0 },
         { name = "bottom 300 px below the screen", top = 0, bottom = -300 },
@@ -30,7 +20,7 @@ local DebugWorldFrameProbe = {
 Camera.DebugWorldFrameProbe = DebugWorldFrameProbe
 
 local probe   -- the run in progress, or nil
-local putBackAfterCombat   -- the anchors to put back once the fight ends, or nil
+local putBackAfterCombat   -- anchors to put back once the fight ends, or nil
 
 local timerText = UIParent:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 timerText:SetPoint("TOPLEFT", 12, -12)
@@ -87,7 +77,7 @@ local function targetNameplate()
     return succeeded and nameplate or nil
 end
 
--- The WorldFrame's anchors as the game set them, by name so they survive a reload.
+-- The WorldFrame's anchors as the game set them, by name to survive a reload.
 local function readAnchors()
     local anchors = {}
     for index = 1, WorldFrame:GetNumPoints() do
@@ -105,11 +95,9 @@ local function placeWorldFrame(topPixels, bottomPixels)
     WorldFrame:SetPoint("BOTTOMRIGHT", 0, bottomPixels / scale)
 end
 
--- An anchor without a frame is on the screen: set as the game sets it
--- (DebugBarManager.lua:79, SetPoint(point, x, y)), never with an explicit nil
--- frame. An anchor to a frame that's gone, or to another point of the screen,
--- can't be set again as it was: reported (an error) after the others are set,
--- rather than put on the screen in its place.
+-- A frameless anchor is set as the game does, SetPoint(point, x, y), never an
+-- explicit nil frame. One to a frame that's gone (or another screen point) is
+-- reported as an error after the others are set, not put on the screen.
 local function setAnchors(anchors)
     WorldFrame:ClearAllPoints()
     local notSet = {}
@@ -215,7 +203,7 @@ eventFrame:RegisterEvent("PLAYER_REGEN_DISABLED")
 eventFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 eventFrame:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
-        -- A reload during a run may have left the WorldFrame moved: put it back.
+        -- A reload mid-run may have left the WorldFrame moved: put it back.
         local lastRun = getDebugStore().worldFrameProbe
         if lastRun then putWorldFrameBack(lastRun) end
     elseif event == "PLAYER_ENTERING_WORLD" then

@@ -1,15 +1,6 @@
--- /gpco debug: an in-game test suite. It runs through the settings one step at a
--- time (a step every Debug.SECONDS_BETWEEN_STEPS, so you can watch the camera
--- move), checks what the game actually took (the CVars),
--- puts your own settings back, and keeps the findings in
--- GamepadCameraOffsetDebugDB, which the game writes to disk on /reload or logout.
---   /gpco debug         runs the suite (out of combat)
---   /gpco debug last    prints the last run's findings again
---   /gpco debug clear   empties the saved runs
---   /gpco debug side    measures how far the camera goes to each side (DebugSideProbe.lua)
---   /gpco debug worldframe  whether moving the WorldFrame moves the picture up or down (DebugWorldFrameProbe.lua)
--- A fight stops the run (and puts your settings back). If a reload cuts a run
--- short, your settings are put back at the next login.
+-- /gpco debug [last|clear|side|worldframe]: in-game tests. Steps through the
+-- settings, checks the CVars the game took, keeps findings in the DebugDB. A
+-- fight stops it; your settings come back (after a reload mid-run too).
 
 local Camera = _G.GamepadCameraOffset
 local Debug = { SECONDS_BETWEEN_STEPS = 0.6, RUNS_KEPT = 10 }
@@ -262,7 +253,7 @@ function Debug.Start()
         checks = {},
         stepNumber = 0,
     }
-    -- (No word about the game's experimental camera warning: the addon hides it.)
+    -- (No word about the experimental camera warning: the addon hides it.)
     say(string.format("running %d steps, about %d s. Don't touch the camera.", #STEPS,
         math.ceil(#STEPS * Debug.SECONDS_BETWEEN_STEPS)))
     runNextStep()

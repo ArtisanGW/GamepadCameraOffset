@@ -1,12 +1,6 @@
--- In a fight, the D-pad's left and right step the side offset while hold & drag
--- is held. Outside a fight OffsetKeys.lua takes the left stick and the D-pad
--- itself, but the game blocks that in combat (EnableGamePadStick/Button). Its
--- secure code may still change bindings there (forever branch
--- Blizzard_RestrictedAddOnEnvironment/RestrictedFrames.lua:546, SetBindingClick),
--- so the hold & drag key goes through a secure button whose snippet, when it's
--- pressed in a fight, points D-pad left and right at two step buttons; letting
--- go gives them back. The left stick's directions can't be bound this way: an
--- in-game test (DebugPadProbe.lua) saw none of them reach the addon.
+-- In combat the game blocks EnableGamePadStick/Button, but secure snippets may
+-- SetBindingClick: hold & drag's secure button points D-pad left/right at two
+-- step buttons while held. Stick directions can't be bound (DebugPadProbe.lua).
 local Camera = _G.GamepadCameraOffset
 local OffsetKeys = Camera.OffsetKeys
 
@@ -57,7 +51,8 @@ local function routeDragKeys()
     router:UnregisterEvent("PLAYER_REGEN_ENABLED")
     local keys = { GetBindingKey("GAMEPADCAMERAOFFSET_DRAG") }
     local keyList = table.concat(keys, " ")
-    if keyList == routedKeys then return end   -- setting them fires UPDATE_BINDINGS again
+    -- setting them fires UPDATE_BINDINGS again
+    if keyList == routedKeys then return end
     routedKeys = keyList
     ClearOverrideBindings(router)
     for _, key in ipairs(keys) do

@@ -1,14 +1,11 @@
--- Debug only, not for release (.pkgmeta). Answers one question: do override
--- bindings on the controller's left stick directions and D-pad reach our
--- buttons, or does the game keep them? If they reach us, a secure hold & drag
--- button can set them in combat too (RestrictedFrames.lua:546, SetBindingClick).
--- /gpco debug pad starts it (RUN_AT_LOGIN: a few seconds after each login): for PROBE_SECONDS
--- the keys below go to logging buttons, a timer shows the time left, then the
--- bindings are cleared and a reload box writes GamepadCameraOffsetDebugDB.padProbe.
+-- Debug only. /gpco debug pad: do override bindings on the left stick's
+-- directions and the D-pad reach our buttons, or does the game keep them?
+-- Logs for PROBE_SECONDS, then a reload box writes the DebugDB's padProbe.
 local Camera = _G.GamepadCameraOffset
 
 local DebugPadProbe = {
-    RUN_AT_LOGIN = false,   -- true runs it after every login: a loop, since it ends with a reload
+    -- true runs it after every login: a loop, since it ends with a reload
+    RUN_AT_LOGIN = false,
     START_DELAY = 3,
     PROBE_SECONDS = 15,
     KEYS = { "PADLSTICKLEFT", "PADLSTICKRIGHT", "PADDLEFT", "PADDRIGHT" },

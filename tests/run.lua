@@ -1,6 +1,6 @@
--- GamepadCameraOffset against a fake game: CVars with the temp layer, the Settings API,
--- frames, timers and events. From GamepadCameraOffset:  luajit tests/run.lua
-local reportLine = print   -- the tests replace print to read what the addon says
+-- GamepadCameraOffset against a fake game: CVars with the temp layer, Settings
+-- API, frames, timers, events. From the repo: luajit tests/run.lua
+local reportLine = print   -- tests replace print to read what the addon says
 local failed, passed = 0, 0
 local function test(name, testBody)
     local ok, err = xpcall(testBody, debug.traceback)
@@ -12,7 +12,7 @@ end
 
 local game
 -- releaseBuild: as in the release zip, without Debug.lua (see .pkgmeta).
--- nameplateOptions: { enemies, friends, classColors } as "0"/"1" (default all "0"),
+-- nameplateOptions: { enemies, friends, classColors } "0"/"1" (default "0"),
 -- refuse = true: the game won't take a change to them.
 local function boot(gamepad, saved, releaseBuild, nameplateOptions)
     nameplateOptions = nameplateOptions or {}
@@ -111,8 +111,8 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
             self.hooks = self.hooks or {}
             self.hooks[scriptType] = handler
         end
-        -- A secure click (SecureHandlerClickTemplate): its _onclick snippet run with
-        -- the restricted environment's few functions, then the hook.
+        -- A secure click (SecureHandlerClickTemplate): its _onclick snippet run
+        -- with the restricted environment's few functions, then the hook.
         function fakeFrame:SecureClick(down)
             local snippet = self.attributes and self.attributes._onclick
             if snippet then
@@ -180,7 +180,8 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
     _G.GetCursorCenterPosition = function() return 0, 480 end
     _G.issecretvalue = function(value) return type(value) == "table" and value.secret == true end
     _G.hooksecurefunc = function(owner, methodName, hook)
-        if type(owner) == "string" then owner, methodName, hook = _G, owner, methodName end   -- the global form: hooksecurefunc("Name", fn)
+        -- the global form: hooksecurefunc("Name", fn)
+        if type(owner) == "string" then owner, methodName, hook = _G, owner, methodName end
         local original = owner[methodName]; owner[methodName] = function(...) local result = original(...); hook(...); return result end
     end
     game.consoleCommands = {}
@@ -197,7 +198,7 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         IsShown = function() return true end,
         ClearAllPoints = function(self) self.point = nil end,
         SetPoint = function(self, point, relativeFrame, relativePoint, x, y) self.point = { point, relativePoint, x, y, relativeTo = relativeFrame } end,
-        -- Like the game: anchored to a nameplate (a restricted region), it can't be measured.
+        -- Like the game: anchored to a nameplate (restricted), not measurable.
         GetPoint = function(self)
             local anchor = self.point
             if anchor and type(anchor.relativeTo) == "table" and anchor.relativeTo.restricted then
@@ -208,7 +209,7 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         Recenter = function(self) game.recenters = game.recenters + 1; self.point = { "CENTER", "BOTTOM", 0, 320 } end,
         Icons = { StandardIcon = { color = { 1, 1, 1, 1 }, SetVertexColor = function(self, red, green, blue, alpha) self.color = { red, green, blue, alpha } end } },
     }
-    -- Units and their nameplates: game.units[unit] = true, game.nameplates[unit] = a frame.
+    -- game.units[unit] = true, game.nameplates[unit] = its nameplate frame.
     game.units, game.nameplates = {}, {}
     _G.UnitExists = function(unit) return game.units[unit] == true end
     _G.GetPhysicalScreenSize = function() return 2304, 1536 end
@@ -217,7 +218,7 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         local initializer = { name = name, buttonText = buttonText, onClick = onClick, tooltip = tooltip,
             shownPredicates = {} }
         function initializer:AddShownPredicate(predicate) table.insert(self.shownPredicates, predicate) end
-        -- As the game lays out the page: the row shows only if every shown predicate says so.
+        -- As the game's page: the row shows only if every predicate says so.
         function initializer:Shown()
             for _, predicate in ipairs(self.shownPredicates) do if not predicate() then return false end end
             return true
@@ -233,7 +234,7 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
     game.dragKeys = { "BUTTON3" }
     _G.GetBindingKey = function() return unpack(game.dragKeys) end
     _G.SetOverrideBindingClick = function(owner, _, key, buttonName) game.bindings[key] = buttonName; game.bindingOwners[key] = owner end
-    -- The popup's secure wrap (A and B let go in a fight): tested with loadPopupInFakeGame.
+    -- The popup's secure wrap (A and B let go in a fight): loadPopupInFakeGame.
     _G.SecureHandlerWrapScript = function() end
     _G.ClearOverrideBindings = function(owner)
         for key, keyOwner in pairs(game.bindingOwners) do
@@ -241,7 +242,7 @@ local function boot(gamepad, saved, releaseBuild, nameplateOptions)
         end
     end
     _G.GetBuildInfo = function() return "1.60.1", "70959", "", 16001 end
-    -- Saved tables here are this version's (side in percentages of 12 yd), unless oldSave.
+    -- Saved tables are current ones (side in percent of 12 yd), unless oldSave.
     if type(saved) == "table" and saved.sideYardsAtFull == nil and not nameplateOptions.oldSave then saved.sideYardsAtFull = 12 end
     _G.GamepadCameraOffsetDB = saved
     _G.GamepadCameraOffsetDebugDB = nil
@@ -270,7 +271,7 @@ local function set(key, value)
 end
 local get = function(cvarName) return C_CVar.GetCVar(cvarName) end
 
--- Settings that move the camera (the defaults are the game's own, which change nothing).
+-- Settings that move the camera (the defaults are the game's: no change).
 local function moved() return { enabled = true, side = 40, tilt = 50, lookDown = 50 } end
 
 test("registers its page under Options > AddOns, with the game's own values as defaults", function()
@@ -378,7 +379,7 @@ test("sliders apply at once; tilt Off turns the pitch off", function()
     expectEqual(get("test_cameraOverShoulder"), "12", "clamped")
 end)
 
--- The updater frame of OffsetKeys.lua: its OnUpdate run once, elapsed seconds later.
+-- OffsetKeys.lua's updater frame: its OnUpdate run once, elapsed seconds later.
 local function tick(elapsed)
     for _, fakeFrame in ipairs(game.frames) do
         if fakeFrame.update and fakeFrame.shown then fakeFrame.update(fakeFrame, elapsed) end
@@ -400,7 +401,7 @@ test("held drag key: moving the mouse moves the slider, the whole screen its who
     game.fire("PLAYER_ENTERING_WORLD"); runNextFrame()
     local keys = GamepadCameraOffset.OffsetKeys
     keys.Drag("down")
-    game.cursorX = 500 + 500   -- a quarter of the 2000-pixel screen to the right
+    game.cursorX = 500 + 500   -- a quarter of the 2000 px screen to the right
     tick(0.016)
     expectEqual(GamepadCameraOffsetDB.side, 50, "saved through the slider's setting")
     expectEqual(get("test_cameraOverShoulder"), "6", "the camera follows")
@@ -883,7 +884,7 @@ local function bootWithSideProbe(saved, debugStore)
     _G.date = os.date
     game.screenshots = 0
     _G.Screenshot = function() game.screenshots = game.screenshots + 1 end
-    -- Your own nameplate, a quarter of the screen in from the left edge: 500 of 2000 pixels.
+    -- Your own nameplate, a quarter in from the left edge: 500 of 2000 px.
     local namePlate = { IsVisible = function() return true end, GetCenter = function() return 250, 300 end,
         GetEffectiveScale = function() return 2 end }
     _G.C_NamePlate = { GetNamePlateForUnit = function(unit)
@@ -1092,10 +1093,11 @@ end)
 test("the release leaves Debug.lua out: ignored by .pkgmeta, and gone from the release .toc", function()
     local function readFile(path) local file = assert(io.open(path)); local text = file:read("*a"); file:close(); return text end
     local packageRules = readFile(".pkgmeta")
-    -- The whole line: the packager takes anything after the name (a comment too) as part of it.
+    -- The whole line: the packager takes all after the name (a comment too).
     assert(packageRules:find("\n  %- Code/Debug%.lua\n"), ".pkgmeta ignores Debug.lua, alone on its line")
     local releaseToc = readFile("GamepadCameraOffset.toc"):gsub("\r", "")
-        :gsub("#@do%-not%-package@.-#@end%-do%-not%-package@\n?", "")   -- what the packager does
+        -- what the packager does
+        :gsub("#@do%-not%-package@.-#@end%-do%-not%-package@\n?", "")
     local loadedFiles = {}
     for line in releaseToc:gmatch("[^\n]+") do
         if not line:find("^#") then loadedFiles[#loadedFiles + 1] = line end
@@ -1201,11 +1203,9 @@ test("keep character on screen: off until turned on, then the side offset follow
 end)
 
 
--- The game's frames as far as the popup needs them (GamepadFastMap's tests too). A frame with a secure child is
--- protected (API ScriptRegion:IsProtected), and in a fight the game blocks addon code
--- that shows, hides or places a protected frame, or sets or clears override bindings:
--- the call does nothing (ADDON_ACTION_BLOCKED). blocked lists those calls.
--- withController: the controller UI is on, so A and B are bound to the popup's buttons.
+-- A frame with a secure child is protected: in a fight the game blocks (no-op)
+-- showing, hiding, placing it and override bindings; blocked lists those calls.
+-- withController: controller UI on, A and B bound to the popup's buttons.
 local function loadPopupInFakeGame(withController)
     local widgets = { inCombat = false, blocked = {}, frames = {}, bindings = {}, reloads = 0 }
     local function isProtected(frame)
@@ -1229,7 +1229,7 @@ local function loadPopupInFakeGame(withController)
         end
         return true
     end
-    -- key -> { owner = the frame that set it, buttonName = the button it clicks }
+    -- key -> { owner = the frame that set it, buttonName = button it clicks }
     local function clearBindings(owner)
         for key, binding in pairs(widgets.bindings) do
             if binding.owner == owner then widgets.bindings[key] = nil end
@@ -1266,7 +1266,7 @@ local function loadPopupInFakeGame(withController)
     function methods:ClearFocus() self.focused = false end
     function methods:CreateFontString() return newWidget(self) end
     function methods:CreateTexture() return newWidget(self) end
-    -- any other widget method does nothing (fields such as controllerIcon stay nil)
+    -- any other widget method does nothing (controllerIcon and such stay nil)
     setmetatable(methods, { __index = function(_, key)
         if key:match("^%u") then return function() end end
     end })
@@ -1287,9 +1287,8 @@ local function loadPopupInFakeGame(withController)
     _G.ClearOverrideBindings = function(owner)
         if allowedOutOfFight("ClearOverrideBindings") then clearBindings(owner) end
     end
-    -- The game's secure wraps (SecureHandlers.lua:267-290 and 602, forever branch): the
-    -- snippet runs before the frame's own click, in a fight only on a protected frame,
-    -- and there its owner (the header) clears its bindings, in a fight too.
+    -- The game's secure wraps: the snippet runs before the frame's own click
+    -- (in a fight only on a protected frame), and its owner clears bindings.
     _G.SecureHandlerWrapScript = function(frame, script, header, preBody)
         assert(not widgets.inCombat, "SecureHandlerWrapScript in a fight")
         assert(header.secure, "Header frame must be explicitly protected")
@@ -1309,7 +1308,7 @@ local function loadPopupInFakeGame(withController)
     _G.GamepadCameraOffset = {}
     assert(loadfile("Code/Popup.lua"))("GamepadCameraOffset", {})
     widgets.Popup = _G.GamepadCameraOffset.Popup
-    -- A click by the player; the secure Reload's own click runs its /reload macro.
+    -- A click by the player; the secure Reload's click runs its /reload macro.
     function widgets.click(button)
         if button.scripts.PreClick then button.scripts.PreClick(button, "LeftButton", false) end
         if button.scripts.OnClick then
@@ -1368,7 +1367,8 @@ test("popup closed in a fight, shown again before the fight-end event: it stays 
     local popup = widgets.Popup.frame
     widgets.inCombat = true
     widgets.Popup.Hide()
-    widgets.inCombat = false   -- the fight is over; another handler shows a popup first
+    -- the fight is over; another handler shows a popup first
+    widgets.inCombat = false
     widgets.Popup.Show({ text = "again", buttons = { { text = "Close" } } })
     widgets.endFight()
     expectEqual(popup.shown, true, "the close waiting for the fight's end was dropped")

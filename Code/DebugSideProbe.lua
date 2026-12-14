@@ -1,18 +1,6 @@
--- Debug only, not for release (.pkgmeta). Measures where your character sits
--- on screen for a side offset: at each of ZOOMS, sends test_cameraOverShoulder
--- each of SHARES of the zoom (in yards, past the side slider's
--- SIDE_YARDS_AT_FULL too), waits for the camera to settle, saves what the game
--- took (test_cameraOverShoulder, the zoom), where your own nameplate (the
--- Personal Resource Display, turned on for the run) is across the screen, and
--- takes a screenshot (the game's Screenshots folder). Then, at MAX_ZOOM, each
--- of MAX_YARDS: how far the game lets the camera go (what it takes back, and
--- whether the picture still moves). Then it puts your side
--- offset, zoom and nameplate settings back and shows a reload box that writes
--- GamepadCameraOffsetDebugDB.sideProbe.
--- Runs by itself a few seconds after a login when RUN_ID changed (bump it to
--- measure again after the next reload); /gpco debug side runs it now. A fight
--- stops it; your side offset and nameplate settings come back, after a reload
--- mid-run too.
+-- Debug only. Where your character sits on screen (own nameplate, screenshot)
+-- for offsets at ZOOMS x SHARES, then how far MAX_YARDS goes. Runs at login
+-- when RUN_ID changed, or /gpco debug side. Your settings come back afterwards.
 local Camera = _G.GamepadCameraOffset
 
 local DebugSideProbe = {
@@ -20,21 +8,15 @@ local DebugSideProbe = {
     START_SECONDS = 6,
     SETTLE_SECONDS = 2.5,
     AFTER_SHOT_SECONDS = 0.5,   -- the shot is taken before the camera moves on
-    -- Measured in RUN_ID 5 (zooms 5, 10, 20: KeepOnScreen.lua's limit); empty to skip.
+    -- Measured in RUN_ID 5 (zooms 5, 10, 20: KeepOnScreen's limit); {} skips.
     ZOOMS = {},
     SHARES = { 0, 0.3, 0.6 },   -- side offset in yards = share * zoom
     MAX_ZOOM = 10,
-    -- RUN_ID 5: the picture moved up to 100, and was the same from 1000 to 10000.
-    -- RUN_ID 6 (every 125): it moved up to 250; from 375 the camera was back
-    -- near your character, the same picture from 500 to 1000.
-    -- RUN_ID 7 (every 16): the camera jumped back between 250 and 266.
-    -- RUN_ID 8 (every 2): it moved up to 260 (into a tree), was back by 262.
-    -- RUN_ID 9: the game says nothing of where the camera is (C_Commentator
-    -- returns nothing outside spectator mode); left, -262 was still far.
-    -- RUN_ID 10: left, it went on to -10000 (the ocean): no limit there.
-    -- Right again, your character moved away from the tree.
+    -- Found: right, the picture moves up to 260, then the camera jumps back by
+    -- 262; left, no limit (to -10000). The game won't say where the camera is
+    -- (C_Commentator returns nothing outside spectator mode).
     MAX_YARDS = { 250, 262, 300, 400, 500, 1000, 2000, 5000, 10000 },
-    -- Your own nameplate, on for the run: it follows your character across the screen.
+    -- Your own nameplate, on for the run: it follows your character on screen.
     NAMEPLATE_CVARS = { nameplateShowSelf = "1", nameplatePersonalShowAlways = "1" },
 }
 Camera.DebugSideProbe = DebugSideProbe
@@ -49,7 +31,7 @@ local function getDebugStore()
     return GamepadCameraOffsetDebugDB
 end
 
--- Every camera CVar the game lists, with its value, to see what else moves the camera.
+-- Every camera CVar the game lists, with its value: what else moves the camera.
 local function cameraCVars()
     local values = {}
     local console = _G.C_Console
@@ -229,7 +211,8 @@ function DebugSideProbe.Start()
     local cvarsToRestore = {}
     for name in pairs(DebugSideProbe.NAMEPLATE_CVARS) do cvarsToRestore[name] = Camera.GetCVar(name) end
     probe = {
-        runID = DebugSideProbe.RUN_ID,   -- saved from the start: a reload mid-run doesn't run it again
+        -- saved from the start: a reload mid-run doesn't run it again
+        runID = DebugSideProbe.RUN_ID,
         time = date("%Y-%m-%d %H:%M:%S"),
         sideToRestore = Camera.GetSettings().side,
         cvarsToRestore = cvarsToRestore,

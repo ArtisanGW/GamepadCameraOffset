@@ -1,15 +1,6 @@
--- Settings group: our addons of one system (the .toc Category without "Unreleased": Gamepad,
--- Auction, Interface, Quests) share one row in Options > AddOns, so the list stays short. The row's
--- + shows the addons in it; its own page has an Open button per addon. The first of our addons to
--- load makes the row, the others join it, in load order (by folder name).
---
--- Needs: the addon table (SettingsGroup puts itself at addonTable.SettingsGroup).
---
--- Use, in place of Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnCategory:
---   local category, layout = addonTable.SettingsGroup.Register("Gamepad", "Gamepad Fast Map")
---   -- build the page on category and layout as before; the row is already registered
---
--- The rows live in the global ArtisanSettingsGroups, shared by every copy of this file.
+-- Our addons of one system (.toc Category minus "Unreleased") share one row in
+-- Options > AddOns; its page has an Open button per addon. First to load makes
+-- the row, the rest join in load order. Rows live in ArtisanSettingsGroups.
 
 local _, addonTable = ...
 
@@ -30,7 +21,7 @@ function SettingsGroup.Register(groupName, pageName)
     Settings.RegisterInitializer(group.category, CreateSettingsButtonInitializer(pageName, "Open",
         function() Settings.OpenToCategory(categoryID) end, nil, false))
 
-    -- Registered once it has a page in it, so the list draws the row with its +.
+    -- Registered once it has a page, so the list draws the row with its +.
     if isNewGroup then Settings.RegisterAddOnCategory(group.category) end
     return category, layout
 end
