@@ -1,6 +1,6 @@
 -- Our addons of one system (.toc Category minus "Unreleased") share one row in
--- Options > AddOns; its page has an Open button per addon. First to load makes
--- the row, the rest join in load order. Rows live in ArtisanSettingsGroups.
+-- Options > AddOns, with an Open button per addon. Register(system, title)
+-- replaces Settings.Register*Category; global ArtisanSettingsGroups is shared.
 
 local _, addonTable = ...
 
